@@ -4,8 +4,9 @@ typedef enum _TokenType
 {
     tBlockLeft,
     tBlockRight,
+    tCall,
+    tDeclaration,
     tEOT,
-    tFuncCall,
     tIdentity,
 } TokenType;
 
@@ -21,13 +22,17 @@ char *tokentype_to_str(const TokenType tt)
         {
             return "BlockRight";
         }
+        case tCall:
+        {
+            return "Call";
+        }
+        case tDeclaration:
+        {
+            return "Declaration";
+        }
         case tEOT:
         {
             return "EOT";
-        }
-        case tFuncCall:
-        {
-            return "FuncCall";
         }
         case tIdentity:
         {
@@ -46,27 +51,17 @@ typedef struct _Token
     char *value;
 } Token;
 
-bool print_token(const Token *token)
+void print_token(const Token *token)
 {
     for (; token->type != tEOT; ++token)
     {
-        if (print(stdout, "%s", tokentype_to_str(token->type)))
-        {
-            return true;
-        }
+        print(stdout, "%s", tokentype_to_str(token->type));
         if (token->value)
         {
-            if (print(stdout, "(\"%s\")", token->value))
-            {
-                return true;
-            }
+            print(stdout, "(\"%s\")", token->value);
         }
-        if (print(stdout, "\n"))
-        {
-            return true;
-        }
+        print(stdout, "\n");
     }
-    return false;
 }
 
 void free_token(Token *token)
@@ -95,8 +90,8 @@ Token *tokenize(FILE *const srcf)
     bool state = false;
     size_t tsize = 0;
     size_t tcap = 1;
-    Token *token = (Token *)(alloc(tcap, sizeof(Token), false));
-    if (!token)
+    Token *const tkn = (Token *const)(alloc(tcap, sizeof(Token), false));
+    if (!tkn)
     {
         return nullptr;
     }
@@ -105,6 +100,7 @@ Token *tokenize(FILE *const srcf)
     char *str = (char *)(alloc(scap, sizeof(char), false));
     if (!str)
     {
+        free(tkn);
         return nullptr;
     }
     for (int c; (c = fgetc(srcf)) != EOF;)
@@ -113,15 +109,21 @@ Token *tokenize(FILE *const srcf)
         {
             if (state)
             {
-                reserve((void **)(&token), tsize, &tcap, sizeof(Token), true);
-                token[tsize].type = tIdentity;
-                token[tsize].value = str;
+                if (reserve((void **)(&tkn), tsize, &tcap, sizeof(Token), true))
+                {
+                    free(tkn);
+                    free(str);
+                    return nullptr;
+                }
+                tkn[tsize].type = tIdentity;
+                tkn[tsize].value = str;
                 ++tsize;
                 ssize = 1;
-                scap = 1;
+                scap = 4;
                 str = (char *)(alloc(scap, sizeof(char), false));
                 if (!str)
                 {
+                    free(tkn);
                     return nullptr;
                 }
                 str[0] = '\0';
@@ -134,42 +136,65 @@ Token *tokenize(FILE *const srcf)
             case '(':
             case ')':
             case '!':
+            case '$':
             {
                 if (state)
                 {
-                    reserve((void **)(&token), tsize, &tcap, sizeof(Token), true);
-                    token[tsize].type = tIdentity;
-                    token[tsize].value = str;
+                    if (reserve((void **)(&tkn), tsize, &tcap, sizeof(Token), true))
+                    {
+                        free(tkn);
+                        free(str);
+                        return nullptr;
+                    }
+                    tkn[tsize].type = tIdentity;
+                    tkn[tsize].value = str;
                     ++tsize;
                     ssize = 1;
-                    scap = 2;
+                    scap = 4;
                     str = (char *)(alloc(scap, sizeof(char), false));
                     if (!str)
                     {
+                        free(tkn);
                         return nullptr;
                     }
                     str[0] = '\0';
                 }
-                reserve((void **)(&token), tsize, &tcap, sizeof(Token), true);
+                if (reserve((void **)(&tkn), tsize, &tcap, sizeof(Token), true))
+                {
+                    free(tkn);
+                    free(str);
+                    return nullptr;
+                }
                 switch (c)
                 {
                     case '(':
                     {
-                        token[tsize].type = tBlockLeft;
+                        tkn[tsize].type = tBlockLeft;
                         break;
                     }
                     case ')':
                     {
-                        token[tsize].type = tBlockRight;
+                        tkn[tsize].type = tBlockRight;
                         break;
                     }
                     case '!':
                     {
-                        token[tsize].type = tFuncCall;
+                        tkn[tsize].type = tCall;
                         break;
                     }
+                    case '$':
+                    {
+                        tkn[tsize].type = tDeclaration;
+                        break;
+                    }
+                    default:
+                    {
+                        /*
+                            Impossible.
+                        */
+                    }
                 }
-                token[tsize].value = nullptr;
+                tkn[tsize].value = nullptr;
                 ++tsize;
                 state = false;
                 break;
@@ -178,7 +203,12 @@ Token *tokenize(FILE *const srcf)
             {
                 if (state)
                 {
-                    reserve((void **)(&str), ssize, &scap, sizeof(char), true);
+                    if (reserve((void **)(&str), ssize, &scap, sizeof(char), true))
+                    {
+                        free(tkn);
+                        free(str);
+                        return nullptr;
+                    }
                     str[ssize - 1] = (char)(c);
                     str[ssize] = '\0';
                     ++ssize;
@@ -195,13 +225,24 @@ Token *tokenize(FILE *const srcf)
     }
     if (state)
     {
-        reserve((void **)(&token), tsize, &tcap, sizeof(Token), true);
-        token[tsize].type = tIdentity;
-        token[tsize].value = str;
+        if (reserve((void **)(&tkn), tsize, &tcap, sizeof(Token), true))
+        {
+            free(tkn);
+            free(str);
+            return nullptr;
+        }
+        tkn[tsize].type = tIdentity;
+        tkn[tsize].value = str;
         ++tsize;
     }
-    reserve((void **)(&token), tsize, &tcap, sizeof(Token), false);
-    token[tsize].type = tEOT;
-    token[tsize].value = nullptr;
-    return token;
+    free(str);
+    if (reserve((void **)(&tkn), tsize, &tcap, sizeof(Token), false))
+    {
+        free(tkn);
+        free(str);
+        return nullptr;
+    }
+    tkn[tsize].type = tEOT;
+    tkn[tsize].value = nullptr;
+    return tkn;
 }

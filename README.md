@@ -1,5 +1,28 @@
 # OriginC
 
+## Context
+
+* [Features](#features)
+* [Usages](#usages)
+* [Syntax](#syntax)
+  * [Global](#global)
+  * [Function](#function)
+  * [Block](#block)
+  * [Identity](#identity)
+* [Examples](#examples)
+  * [0 Single Line and Multiple Lines](#0-single-line-and-multiple-lines)
+    * [Code 0](#code-0)
+    * [Output 0](#output-0)
+  * [1 Nested Block](#1-nested-block)
+    * [Code 1](#code-1)
+    * [Output 1](#output-1)
+  * [2 Calling Other Functions](#2-calling-other-functions)
+    * [Code 2](#code-2)
+    * [Output 2](#output-2)
+  * [3 Calling Itself Recursively](#3-calling-itself-recursively)
+    * [Code 3](#code-3)
+    * [Output 3](#output-3)
+
 ## Features
 
 OriginC is a compiler which can compile `.og` file into executable.
@@ -52,9 +75,9 @@ A global is a whole program.
 
 It must be several functions.
 
-The function `main` will be the entry of the program.
+The function `_` will be the entry of the program.
 
-Missing `main` function can occur linking error.
+Missing `_` function can occur linking error.
 
 ### Function
 
@@ -75,8 +98,9 @@ A block is several items in a pair of parentheses.
 An item can be:
 
 * Another block with a pair of parentheses around.
-* A function call, which is a `!` and the function name.
+* A function call, which is built with a `!` and the function name.
 * An identity, which will print the identity.
+* A declaration, which is built with a `$` and the variable name, declares the variable with value `0`.
 
 ### Identity
 
@@ -87,6 +111,8 @@ It is a string that doesn't include:
 * `Whitespaces`, which means its `ASCII` code is not greater than `32`.
 * `BlockLeft`, which is `(`.
 * `BlockRight`, which is `)`.
+* `Call`, which is `!`.
+* `Declaration`, which is `$`.
 
 All identities are printed in **pre-order** of the program AST separated with `\n`.
 
@@ -97,7 +123,7 @@ All identities are printed in **pre-order** of the program AST separated with `\
 #### Code 0
 
 ```og
-main
+_
 (
   print-in-single-line
   print in multiple lines
@@ -119,7 +145,7 @@ lines
 #### Code 1
 
 ```og
-main
+_
 (
   (
     (
@@ -129,6 +155,7 @@ main
             (
               (
                 nested-here
+                $ can-also-declare-something-here
               )
             )
           )
@@ -154,10 +181,10 @@ f
 (
   f
 )
-main
+_
 (
   before-calling
-  !f
+  ! f
   after-calling
 )
 ```
@@ -175,20 +202,20 @@ after-calling
 #### Code 3
 
 ```og
-main
+_
 (
-  main
-  !main
+  _
+  ! _
 )
 ```
 
 #### Output 3
 
 ```txt
-main
-main
-main
+_
+_
+_
 ...
-main
-Segmentation fault (core dumped)
+_
+Segmentation fault         (core dumped) ./dst
 ```

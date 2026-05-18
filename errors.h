@@ -32,17 +32,12 @@ void *alloc(const size_t length, const size_t element, const bool clear)
     return p;
 }
 
-bool print(FILE *const file, const char *const format, ...)
+void print(FILE *const file, const char *const format, ...)
 {
     va_list args;
     va_start(args, format);
-    bool t = false;
-    while (vfprintf(file, format, args) == EOF)
-    {
-        t = true;
-    }
+    while (vfprintf(file, format, args) == EOF);
     va_end(args);
-    return t;
 }
 
 /*
@@ -52,7 +47,7 @@ bool print(FILE *const file, const char *const format, ...)
 */
 bool reserve(void **memory, const size_t size, size_t *const cap, const size_t element, const bool method)
 {
-    if (size != *cap)
+    if (size < *cap)
     {
         return false;
     }
@@ -64,10 +59,21 @@ bool reserve(void **memory, const size_t size, size_t *const cap, const size_t e
     {
         ++*cap;
     }
-    *memory = realloc(*memory, *cap * element);
+    const size_t t = *cap * element;
+    *memory = realloc(*memory, t);
     if (!*memory)
     {
-        err(ERR_MSG_ALLOC, *cap * element);
+        err(ERR_MSG_ALLOC, t);
+        return true;
+    }
+    return false;
+}
+
+bool close(const char *const name, FILE *const file)
+{
+    if (fclose(file) == EOF)
+    {
+        err(ERR_MSG_FCLOSE, name);
         return true;
     }
     return false;

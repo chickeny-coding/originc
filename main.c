@@ -7,60 +7,59 @@ int main(const int argc, const char *argv[])
         err(ERR_MSG_ARGC, argc);
         return 1;
     }
-    FILE *const srcf = fopen(argv[1], "r");
-    if (!srcf)
+    FILE *const sf = fopen(argv[1], "r");
+    if (!sf)
     {
         err(ERR_MSG_FOPEN, argv[1]);
         return 1;
     }
-    FILE *const dstf = fopen(argv[2], "w+");
-    if (!dstf)
+    FILE *const df = fopen(argv[2], "w+");
+    if (!df)
     {
-        fclose(srcf);
+        if (close(argv[1], sf))
+        {
+            return 1;
+        }
         err(ERR_MSG_FOPEN, argv[2]);
         return 1;
     }
     print(stdout, "Tokenizer:\n");
-    Token *const token = tokenize(srcf);
-    if (!token)
+    Token *const tkn = tokenize(sf);
+    if (close(argv[1], sf))
     {
+        close(argv[2], df);
         return 1;
     }
-    if (print_token(token))
+    if (!tkn)
     {
+        close(argv[2], df);
         return 1;
     }
+    print_token(tkn);
     print(stdout, "Treeizer:\n");
-    TreeNode *const tree = treeize(token);
+    TreeNode *const tree = treeize(tkn);
     if (!tree)
     {
+        close(argv[2], df);
         return 1;
     }
-    if (print_tree(tree, 0))
-    {
-        return 1;
-    }
+    print_tree(tree, 0);
     print(stdout, "Assembler:\n");
-    if (assemble(tree, dstf, argv[2]))
+    if (assemble(tree, df, argv[2]))
     {
+        close(argv[2], df);
         return 1;
     }
-    rewind(dstf);
-    for (int c; (c = fgetc(dstf)) != EOF;)
+    rewind(df);
+    for (int c; (c = fgetc(df)) != EOF;)
     {
         print(stdout, "%c", c);
     }
-    if (fclose(srcf) == EOF)
+    if (close(argv[2], df))
     {
-        err(ERR_MSG_FCLOSE, argv[1]);
         return 1;
     }
-    if (fclose(dstf) == EOF)
-    {
-        err(ERR_MSG_FCLOSE, argv[2]);
-        return 1;
-    }
-    free_token(token);
+    free_token(tkn);
     free_tree(tree);
     free(eoc);
     return 0;

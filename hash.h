@@ -1,10 +1,10 @@
-#ifndef _HASH_C_
-#define _HASH_C_
+#ifndef _HASH_H_
+#define _HASH_H_
 
 #include "errors.h"
 #include <string.h>
 
-typedef const char *HashKeyType;
+typedef char *HashKeyType;
 typedef unsigned long long HashValueType;
 
 #define FNV1A_OFFSET    14695981039346656037ULL
@@ -27,6 +27,7 @@ typedef struct _HashTable
 
 bool hash_init(HashTable *const ht)
 {
+    ht->size = 0;
     ht->cap = HASH_INIT_CAP;
     ht->bucket = (ListNode **)(alloc(ht->cap, sizeof(ListNode *), true));
     return !ht->bucket;
@@ -68,7 +69,7 @@ static void hash_rehash(HashTable *const ht)
 bool hash_insert(HashTable *const ht, const HashKeyType key, const HashValueType value)
 {
     const size_t idx = fnv1a(key) % ht->cap;
-    ListNode *const node = (ListNode *)(1, sizeof(ListNode));
+    ListNode *const node = (ListNode *)(alloc(1, sizeof(ListNode), false));
     if (!node)
     {
         return true;
@@ -91,6 +92,9 @@ bool hash_insert(HashTable *const ht, const HashKeyType key, const HashValueType
     return false;
 }
 
+/*
+    Null value for not saving the result.
+*/
 bool hash_query(const HashTable *const ht, const HashKeyType key, HashValueType *const value)
 {
     const size_t idx = fnv1a(key) % ht->cap;
@@ -98,11 +102,58 @@ bool hash_query(const HashTable *const ht, const HashKeyType key, HashValueType 
     {
         if (!strcmp(i->key, key))
         {
-            *value = i->value;
-            return true;
+            if (value)
+            {
+                *value = i->value;
+            }
+            return false;
         }
     }
-    return false;
+    return true;
+}
+
+bool hash_remove(const HashTable *const ht, HashKeyType key)
+{
+    const size_t idx = fnv1a(key) % ht->cap;
+    if (!ht->bucket[idx])
+    {
+        return true;
+    }
+    if (!strcmp(ht->bucket[idx]->key, key))
+    {
+        ListNode *const t = ht->bucket[idx];
+        ht->bucket[idx] = ht->bucket[idx]->next;
+        free(t->key);
+        free(t);
+        return false;
+    }
+    for (ListNode *i = ht->bucket[idx]; i->next; i = i->next)
+    {
+        if (!strcmp(i->next->key, key))
+        {
+            ListNode *const t = i->next;
+            i->next = t->next;
+            free(t->key);
+            free(t);
+            return false;
+        }
+    }
+    return true;
+}
+
+void hash_free(HashTable *const ht)
+{
+    for (size_t i = 0; i < ht->cap; ++i)
+    {
+        ListNode *t = ht->bucket[i];
+        for (; ht->bucket[i]; ht->bucket[i] = ht->bucket[i]->next)
+        {
+            free(ht->bucket[i]->key);
+        }
+        free(t);
+    }
+    free(ht->bucket);
+    free(ht);
 }
 
 #endif
