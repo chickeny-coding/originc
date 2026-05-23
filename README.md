@@ -8,6 +8,7 @@
   * [Global](#global)
   * [Function](#function)
   * [Value](#value)
+  * [Variable](#variable)
   * [Block](#block)
   * [Identity](#identity)
 * [Examples](#examples)
@@ -23,7 +24,7 @@
   * [3 Calling Itself Recursively](#3-calling-itself-recursively)
     * [Code 3](#code-3)
     * [Output 3](#output-3)
-  * [4 Conditional Operations](#4-conditional-operations)
+  * [4 Variables and Conditional Operations](#4-variables-and-conditional-operations)
     * [Code 4](#code-4)
     * [Output 4](#output-4)
 
@@ -93,13 +94,21 @@ It must be a block with a pair of parentheses around.
 
 > Calling recursively is allowed.
 >
-> But endless recursion can occur Segmentation Fault.
+> Endless recursion can occur Segmentation Fault.
 
 ### Value
 
 A value can be `#F` or `#T`.
 
-It is similar to `bool` in `C` (`C23`).
+It is similar to `bool` in `C` (`C23+`).
+
+### Variable
+
+A variable is used with a `.` in front of it.
+
+If many of the ancestor block nodes declared a variable with the same name, the most nested one will be chosen.
+
+> The ancestor nodes of a node in a tree are all the nodes in the shortest path from that node to the tree root.
 
 ### Block
 
@@ -107,9 +116,10 @@ A block is several items in a pair of parentheses.
 
 An item can be:
 
+* An assignment, which is built with a `:`, a destination variable, and a value or a variable, assigns the destination variable to the value or variable.
 * Another block with a pair of parentheses around.
 * A function call, which is built with a `!` and the function name.
-* A conditional operation, which is like `?:` operators in `C`, built with `?`, a value, and 2 block stands for then-block and else-block, and will choose the correct branch by the value at runtime.
+* A conditional operation, which is like `?:` operators in `C`, built with `?`, a value or a variable, and 2 block stands for then-block and else-block, and will choose the correct branch by the value at runtime.
 * A declaration, which is built with a `$` and the variable name, declares the variable with value `0`.
 * An identity, which will print the identity.
 
@@ -120,14 +130,16 @@ An identity can be understood as a special string.
 It is a string that doesn't include:
 
 * `Whitespaces`, which means its `ASCII` code is not greater than `32`.
+* `Assignment`, which is `:`.
 * `BlockLeft`, which is `(`.
 * `BlockRight`, which is `)`.
 * `Call`, which is `!`.
 * `Conditional`, which is `?`.
 * `Constant`, which is `#`.
 * `Declaration`, which is `$`.
+* `Variable`, which is `.`.
 
-All identities are printed in **pre-order** of the program AST separated with `\n`.
+All identities **not** used as a variable name are printed in **pre-order** of the program AST separated with `\n`.
 
 ## Examples
 
@@ -233,15 +245,19 @@ _
 Segmentation fault         (core dumped) ./dst
 ```
 
-### 4 Conditional Operations
+### 4 Variables and Conditional Operations
 
 #### Code 4
 
 ```og
 _
 (
+  $x
   originc-is
-  ?#F (bad) (super-good)
+  ? .x (bad) (super-good)
+  and
+  : .x #T
+  ? .x (popular) (unpopular)
 )
 ```
 
@@ -250,4 +266,6 @@ _
 ```txt
 originc-is
 super-good
+and
+popular
 ```

@@ -2,6 +2,7 @@
 
 typedef enum _TokenType
 {
+    tAssignment,
     tBlockLeft,
     tBlockRight,
     tCall,
@@ -10,12 +11,17 @@ typedef enum _TokenType
     tDeclaration,
     tEOT,
     tIdentity,
+    tVariable,
 } TokenType;
 
 char *tokentype_to_str(const TokenType tt)
 {
     switch (tt)
     {
+        case tAssignment:
+        {
+            return "Assignment";
+        }
         case tBlockLeft:
         {
             return "BlockLeft";
@@ -47,6 +53,10 @@ char *tokentype_to_str(const TokenType tt)
         case tIdentity:
         {
             return "Identity";
+        }
+        case tVariable:
+        {
+            return "Variable";
         }
     }
     return nullptr;
@@ -143,12 +153,14 @@ Token *tokenize(FILE *const srcf)
         }
         switch (c)
         {
+            case ':':
             case '(':
             case ')':
             case '!':
             case '?':
             case '#':
             case '$':
+            case '.':
             {
                 if (state)
                 {
@@ -179,6 +191,11 @@ Token *tokenize(FILE *const srcf)
                 }
                 switch (c)
                 {
+                    case ':':
+                    {
+                        tkn[tsize].type = tAssignment;
+                        break;
+                    }
                     case '(':
                     {
                         tkn[tsize].type = tBlockLeft;
@@ -207,6 +224,11 @@ Token *tokenize(FILE *const srcf)
                     case '$':
                     {
                         tkn[tsize].type = tDeclaration;
+                        break;
+                    }
+                    case '.':
+                    {
+                        tkn[tsize].type = tVariable;
                         break;
                     }
                     default:
@@ -257,7 +279,13 @@ Token *tokenize(FILE *const srcf)
         tkn[tsize].value = str;
         ++tsize;
     }
-    free(str);
+    else
+    {
+        if (str)
+        {
+            free(str);
+        }
+    }
     if (reserve((void **)(&tkn), tsize, &tcap, sizeof(Token), false))
     {
         free(tkn);

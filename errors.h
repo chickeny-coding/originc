@@ -7,11 +7,12 @@
 
 #define ERR_MSG_ALLOC   "Failed allocating memory: expected size %zu.\n"
 #define ERR_MSG_ARGC    "Unrecognized args count: expected 3, found %d.\n"
-#define ERR_MSG_STRDUP  "Failed duplicating string: %p.\n"
 #define ERR_MSG_FCLOSE  "Failed closing file: %s.\n"
 #define ERR_MSG_FOPEN   "Failed opening file: %s.\n"
 #define ERR_MSG_FWRITE  "Failed writing file: %s.\n"
+#define ERR_MSG_STRDUP  "Failed duplicating string: %p.\n"
 #define ERR_MSG_SYNTAX  "Expected %s, found %s.\n"
+#define ERR_MSG_VAR     "Undeclared variable: %s\n"
 
 void err(const char *const format, ...)
 {
