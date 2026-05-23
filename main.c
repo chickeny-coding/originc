@@ -38,6 +38,7 @@ int main(const int argc, const char *argv[])
     print_token(tkn);
     print(stdout, "Treeizer:\n");
     TreeNode *const tree = treeize(tkn);
+    free_token(tkn);
     if (!tree)
     {
         close(argv[2], df);
@@ -45,7 +46,10 @@ int main(const int argc, const char *argv[])
     }
     print_tree(tree, 0);
     print(stdout, "Assembler:\n");
-    if (assemble(tree, df, argv[2]))
+    const bool v = assemble(tree, df, argv[2]);
+    free_tree(tree);
+    free(eoc);
+    if (v)
     {
         close(argv[2], df);
         return 1;
@@ -59,8 +63,5 @@ int main(const int argc, const char *argv[])
     {
         return 1;
     }
-    free_token(tkn);
-    free_tree(tree);
-    free(eoc);
     return 0;
 }

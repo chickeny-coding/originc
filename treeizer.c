@@ -5,11 +5,13 @@ typedef enum _TreeNodeType
 {
     tnBlock,
     tnCall,
+    tnConditional,
     tnDeclaration,
     tnEOC,
     tnGlobal,
     tnIdentity,
     tnPrint,    // Temporary and will be removed after adding putchar function.
+    tnValue,
 } TreeNodeType;
 
 static char *treenodetype_to_str(const TreeNodeType tt)
@@ -23,6 +25,10 @@ static char *treenodetype_to_str(const TreeNodeType tt)
         case tnCall:
         {
             return "Call";
+        }
+        case tnConditional:
+        {
+            return "Conditional";
         }
         case tnDeclaration:
         {
@@ -43,6 +49,10 @@ static char *treenodetype_to_str(const TreeNodeType tt)
         case tnPrint:
         {
             return "Print";
+        }
+        case tnValue:
+        {
+            return "Value";
         }
     }
     return nullptr;
@@ -65,7 +75,11 @@ void print_tree(const TreeNode *const tree, const int depth)
         print(stdout, " ");
     }
     print(stdout, "%s", treenodetype_to_str(tree->type));
-    if (tree->value)
+    if (tree->type == tnValue)
+    {
+        print(stdout, "(%c)", tree->value ? 'T' : 'F');
+    }
+    else if (tree->value)
     {
         print(stdout, "(\"%s\")", tree->value);
     }
@@ -88,7 +102,7 @@ void print_tree(const TreeNode *const tree, const int depth)
 
 void free_tree(TreeNode *const tree)
 {
-    if (tree->value)
+    if (tree->value && tree->type != tnValue)
     {
         free(tree->value);
     }
@@ -128,13 +142,13 @@ static TreeNode *block(void)
             TreeNode *const t1 = block();
             if (!t1)
             {
-                free(t0);
+                free_tree(t0);
                 return nullptr;
             }
             TreeNode *const t2 = (TreeNode *const)(alloc(1, sizeof(TreeNode), false));
             if (!t2)
             {
-                free(t0);
+                free_tree(t0);
                 free(t1);
                 return nullptr;
             }
@@ -143,7 +157,7 @@ static TreeNode *block(void)
             TreeNode **const t3 = (TreeNode **const)(alloc(3, sizeof(TreeNode *), false));
             if (!t3)
             {
-                free(t0);
+                free_tree(t0);
                 free(t1);
                 free(t2);
                 return nullptr;
@@ -215,7 +229,7 @@ static TreeNode *block(void)
             {
                 free(t0);
                 free(t1);
-                free(t2);
+                free_tree(t2);
                 return nullptr;
             }
             t3->type = tnCall;
@@ -225,7 +239,7 @@ static TreeNode *block(void)
             {
                 free(t0);
                 free(t1);
-                free(t2);
+                free_tree(t2);
                 free(t3);
                 return nullptr;
             }
@@ -234,6 +248,99 @@ static TreeNode *block(void)
             t4[2] = eoc;
             t3->child = t4;
             return t3;
+        }
+        case tConditional:
+        {
+            ++token;
+            if (token->type != tConstant)
+            {
+                err(ERR_MSG_SYNTAX, "Constant", tokentype_to_str(token->type));
+                return nullptr;
+            }
+            ++token;
+            if (token->type != tIdentity || (strcmp(token->value, "F") && strcmp(token->value, "T")))
+            {
+                err(ERR_MSG_SYNTAX, "Identity(F) or Identity(T)", tokentype_to_str(token->type));
+                return nullptr;
+            }
+            TreeNode *const t0 = (TreeNode *const)(alloc(1, sizeof(TreeNode), false));
+            if (!t0)
+            {
+                return nullptr;
+            }
+            t0->type = tnValue;
+            t0->value = *token->value == 'T' ? "" : nullptr;
+            TreeNode **const t1 = (TreeNode **const)(alloc(1, sizeof(TreeNode *), false));
+            if (!t1)
+            {
+                return nullptr;
+            }
+            t1[0] = eoc;
+            t0->child = t1;
+            ++token;
+            if (token->type != tBlockLeft)
+            {
+                err(ERR_MSG_SYNTAX, "BlockLeft", tokentype_to_str(token->type));
+                return nullptr;
+            }
+            ++token;
+            TreeNode *const t2 = block();
+            if (!t2)
+            {
+                return nullptr;
+            }
+            if (token->type != tBlockRight)
+            {
+                err(ERR_MSG_SYNTAX, "BlockRight", tokentype_to_str(token->type));
+                free_tree(t2);
+                return nullptr;
+            }
+            ++token;
+            if (token->type != tBlockLeft)
+            {
+                err(ERR_MSG_SYNTAX, "BlockLeft", tokentype_to_str(token->type));
+                free_tree(t2);
+                return nullptr;
+            }
+            ++token;
+            TreeNode *const t3 = block();
+            if (!t3)
+            {
+                free_tree(t2);
+                return nullptr;
+            }
+            if (token->type != tBlockRight)
+            {
+                err(ERR_MSG_SYNTAX, "BlockRight", tokentype_to_str(token->type));
+                free_tree(t2);
+                free_tree(t3);
+                return nullptr;
+            }
+            ++token;
+            TreeNode *const t4 = block();
+            if (!t4)
+            {
+                return nullptr;
+            }
+            TreeNode *const t5 = (TreeNode *const)(alloc(1, sizeof(TreeNode), false));
+            if (!t5)
+            {
+                return nullptr;
+            }
+            t5->type = tnConditional;
+            t5->value = nullptr;
+            TreeNode **const t6 = (TreeNode **const)(alloc(5, sizeof(TreeNode *), false));
+            if (!t6)
+            {
+                return nullptr;
+            }
+            t6[0] = t0;
+            t6[1] = t2;
+            t6[2] = t3;
+            t6[3] = t4;
+            t6[4] = eoc;
+            t5->child = t6;
+            return t5;
         }
         case tDeclaration:
         {
@@ -272,7 +379,7 @@ static TreeNode *block(void)
             {
                 free(t0);
                 free(t1);
-                free(t2);
+                free_tree(t2);
                 return nullptr;
             }
             t3->type = tnDeclaration;
@@ -282,7 +389,7 @@ static TreeNode *block(void)
             {
                 free(t0);
                 free(t1);
-                free(t2);
+                free_tree(t2);
                 free(t3);
                 return nullptr;
             }
@@ -328,7 +435,7 @@ static TreeNode *block(void)
             {
                 free(t0);
                 free(t1);
-                free(t2);
+                free_tree(t2);
                 return nullptr;
             }
             t3->type = tnPrint;
@@ -338,7 +445,7 @@ static TreeNode *block(void)
             {
                 free(t0);
                 free(t1);
-                free(t2);
+                free_tree(t2);
                 free(t3);
                 return nullptr;
             }
@@ -350,7 +457,7 @@ static TreeNode *block(void)
         }
         default:
         {
-            err(ERR_MSG_SYNTAX, "BlockLeft, Call, Declaration, or Identity", tokentype_to_str(token->type));
+            err(ERR_MSG_SYNTAX, "BlockLeft, Call, Conditional, Declaration, or Identity", tokentype_to_str(token->type));
             return nullptr;
         }
     }
@@ -430,7 +537,7 @@ static TreeNode *global()
             {
                 free(t0);
                 free(t1);
-                free(t2);
+                free_tree(t2);
                 return nullptr;
             }
             TreeNode *const t4 = (TreeNode *const)(alloc(1, sizeof(TreeNode), false));
@@ -438,8 +545,8 @@ static TreeNode *global()
             {
                 free(t0);
                 free(t1);
-                free(t2);
-                free(t3);
+                free_tree(t2);
+                free_tree(t3);
                 return nullptr;
             }
             t4->type = tnGlobal;
@@ -449,8 +556,8 @@ static TreeNode *global()
             {
                 free(t0);
                 free(t1);
-                free(t2);
-                free(t3);
+                free_tree(t2);
+                free_tree(t3);
                 free(t4);
                 return nullptr;
             }

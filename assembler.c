@@ -20,6 +20,12 @@ static bool data(const TreeNode *const tree, const char *const fn)
             return tree->child[0]->type != tnEOC
                 && data(tree->child[1], fn);
         }
+        case tnConditional:
+        {
+            return data(tree->child[1], fn)
+                || data(tree->child[2], fn)
+                || data(tree->child[3], fn);
+        }
         case tnDeclaration:
         {
             return data(tree->child[1], fn);
@@ -46,7 +52,14 @@ static bool data(const TreeNode *const tree, const char *const fn)
     return true;
 }
 
+static size_t stkalc(const TreeNode *const tree, const char *const fn)
+{
+    return tree->type == tnDeclaration ? 1 + stkalc(tree->child[1], fn) : 0;
+}
+
 HashTable *var;
+size_t stksum;
+size_t brcidx;
 
 static bool code(const TreeNode *const tree, const char *const fn)
 {
@@ -63,6 +76,22 @@ static bool code(const TreeNode *const tree, const char *const fn)
             print(dstf, "    call _%s\n", tree->child[0]->value);
             return code(tree->child[1], fn);
         }
+        case tnConditional:
+        {
+            print(dstf, "    movb $%c, %%al\n    test %%al, %%al\n    jz _$$$_%zu\n", tree->child[0]->value ? '1' : '0', brcidx);
+            if (code(tree->child[1], fn))
+            {
+                return true;
+            }
+            print(dstf, "    jmp _$$$$_%zu\n    _$$$_%zu:\n", brcidx, brcidx);
+            if (code(tree->child[2], fn))
+            {
+                return true;
+            }
+            print(dstf, "_$$$$_%zu:\n", brcidx);
+            ++brcidx;
+            return code(tree->child[3], fn);
+        }
         case tnDeclaration:
         {
             HashKeyType del = tree->child[0]->value, add = nullptr;
@@ -75,7 +104,8 @@ static bool code(const TreeNode *const tree, const char *const fn)
                     return true;
                 }
             }
-            return hash_insert(var, tree->child[0]->value, 0)
+            print(dstf, "    movb $0, -%zu(%%rbp)\n", stksum);
+            return hash_insert(var, tree->child[0]->value, stksum++)
                 || code(tree->child[1], fn)
                 || hash_remove(var, del)
                 || (add && hash_insert(var, add, addv));
@@ -102,13 +132,15 @@ static bool func(const TreeNode *const tree)
     {
         return false;
     }
-    print(dstf, ".type _%s, @function\n_%s:\n    pushq %%rbp\n    movq %%rsp, %%rbp\n    movq $1, %%rdi\n", tree->child[0]->value, tree->child[0]->value);
+    print(dstf, ".type _%s, @function\n_%s:\n    pushq %%rbp\n    movq %%rsp, %%rbp\n    subq $%zu, %%rsp\n    movq $1, %%rdi\n", tree->child[0]->value, tree->child[0]->value, (stkalc(tree, tree->child[0]->value) + 23) & 0xFFFFFFF0);
     tagidx = 0;
+    stksum = 8;
+    brcidx = 0;
     if (code(tree->child[1], tree->child[0]->value))
     {
         return true;
     }
-    print(dstf, "    popq %%rbp\n    ret\n");
+    print(dstf, "    leave\n    ret\n");
     return func(tree->child[2]);
 }
 
