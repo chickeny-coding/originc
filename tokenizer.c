@@ -7,6 +7,8 @@ typedef enum _TokenType
     tBlockLeft,
     tBlockRight,
     tCall,
+    tCommentLeft,
+    tCommentRight,
     tConditional,
     tConstant,
     tDeclaration,
@@ -38,6 +40,14 @@ char *tokentype_to_str(const TokenType tt)
         case tCall:
         {
             return "Call";
+        }
+        case tCommentLeft:
+        {
+            return "CommentLeft";
+        }
+        case tCommentRight:
+        {
+            return "CommentRight";
         }
         case tConditional:
         {
@@ -163,6 +173,8 @@ Token *tokenize(FILE *const srcf)
             case '(':
             case ')':
             case '!':
+            case '{':
+            case '}':
             case '?':
             case '#':
             case '$':
@@ -220,6 +232,16 @@ Token *tokenize(FILE *const srcf)
                     case '!':
                     {
                         tkn[tsize].type = tCall;
+                        break;
+                    }
+                    case '{':
+                    {
+                        tkn[tsize].type = tCommentLeft;
+                        break;
+                    }
+                    case '}':
+                    {
+                        tkn[tsize].type = tCommentRight;
                         break;
                     }
                     case '?':

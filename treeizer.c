@@ -136,7 +136,14 @@ TreeNode *eoc;
 static TreeNode *block(void)
 {
     /*
-        Block => : .var/.! #F/#T/.var/.!/.`/`func Block | ( Block ) Block | ? #F/#T/.var/.! ( Block ) ( Block ) Block | $ Identity/. Block | ! Identity Block | Identity Block | nul
+        Block => : .var/.! #F/#T/.var/.!/.`/`func Block
+               | ( Block ) Block
+               | ! Identity Block
+               | { Block } Block
+               | ? #F/#T/.var/.! ( Block ) ( Block ) Block
+               | $ Identity/. Block
+               | Identity Block
+               | nul
     */
     switch (token->type)
     {
@@ -384,6 +391,7 @@ static TreeNode *block(void)
             return t2;
         }
         case tBlockRight:
+        case tCommentRight:
         {
             TreeNode *const t0 = (TreeNode *const)(alloc(1, sizeof(TreeNode), false));
             if (!t0)
@@ -479,6 +487,18 @@ static TreeNode *block(void)
             t4[2] = eoc;
             t3->child = t4;
             return t3;
+        }
+        case tCommentLeft:
+        {
+            ++token;
+            free_tree(block());
+            if (token->type != tCommentRight)
+            {
+                err(ERR_MSG_SYNTAX, "CommentRight", tokentype_to_str(token->type));
+                return nullptr;
+            }
+            ++token;
+            return block();
         }
         case tConditional:
         {
@@ -831,10 +851,10 @@ static TreeNode *global()
             ++token;
             if (token->type != tBlockLeft)
             {
+                err(ERR_MSG_SYNTAX, "BlockLeft", tokentype_to_str(token->type));
                 free(t0->value);
                 free(t0);
                 free(t1);
-                err(ERR_MSG_SYNTAX, "BlockLeft", tokentype_to_str(token->type));
                 return nullptr;
             }
             ++token;

@@ -127,6 +127,7 @@ An item can be:
 
 * An assignment, which is built with a `:`, a destination variable, and a value or a variable, assigns the destination variable to the value or variable. 2 special destination variables are available for assigning: `.!` and `` .` ``. `.!` is for arguments and return values and `` .` `` is for currying calling. More info in [Function](#function).
 * Another block with a pair of parentheses around.
+* A comment, which is a block with a pair of curly brackets around instead of a pair of parentheses and will be ignored in compilation.
 * A function call, which is built with a `!` and the function name.
 * A conditional operation, which is like `?:` operators in `C`, built with `?`, a value or a variable, and 2 block stands for then-block and else-block, and will choose the correct branch by the value at runtime.
 * A declaration, which is built with a `$` and the variable name, declares the variable with value `0`.
@@ -144,6 +145,8 @@ It is a string that doesn't include:
 * `BlockLeft`, which is `(`.
 * `BlockRight`, which is `)`.
 * `Call`, which is `!`.
+* `CommentLeft`, which is `{`.
+* `CommentRight`, which is `}`.
 * `Conditional`, which is `?`.
 * `Constant`, which is `#`.
 * `Declaration`, which is `$`.
