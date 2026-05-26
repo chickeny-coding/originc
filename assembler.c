@@ -79,7 +79,12 @@ static bool code(const TreeNode *const tree, const char *const fn)
             }
             if (tree->child[1]->type == tnAddress)
             {
-                print(dstf, "    movq $_%s, %%r12\n", tree->child[1]->value);
+                print(dstf, "    movq $_");
+                for (size_t i = 0; tree->child[1]->value[i]; ++i)
+                {
+                    print(dstf, "%02X", tree->child[1]->value[i]);
+                }
+                print(dstf, ", %%r12\n");
             }
             else if (tree->child[1]->type == tnValue)
             {
@@ -129,7 +134,12 @@ static bool code(const TreeNode *const tree, const char *const fn)
         {
             if (tree->child[0]->value)
             {
-                print(dstf, "    call _%s\n", tree->child[0]->value);
+                print(dstf, "    call _");
+                for (size_t i = 0; tree->child[0]->value[i]; ++i)
+                {
+                    print(dstf, "%02X", tree->child[0]->value[i]);
+                }
+                print(dstf, "\n");
             }
             else
             {
@@ -159,18 +169,38 @@ static bool code(const TreeNode *const tree, const char *const fn)
                 {
                     print(dstf, "    movb %%bl, %%al\n");
                 }
-                print(dstf, "    test %%al, %%al\n    jz _$$$_%s%zu\n", fn, brcidx);
+                print(dstf, "    test %%al, %%al\n    jz _$$$_");
+                for (size_t i = 0; fn[i]; ++i)
+                {
+                    print(dstf, "%02X", fn[i]);
+                }
+                print(dstf, "%zu\n", brcidx);
             }
             if (code(tree->child[1], fn))
             {
                 return true;
             }
-            print(dstf, "    jmp _$$$$_%s%zu\n_$$$_%s%zu:\n", fn, brcidx, fn, brcidx);
+            print(dstf, "    jmp _$$$$_");
+            for (size_t i = 0; fn[i]; ++i)
+            {
+                print(dstf, "%02X", fn[i]);
+            }
+            print(dstf, "%zu\n_$$$_", brcidx);
+            for (size_t i = 0; fn[i]; ++i)
+            {
+                print(dstf, "%02X", fn[i]);
+            }
+            print(dstf, "%zu:\n", brcidx);
             if (code(tree->child[2], fn))
             {
                 return true;
             }
-            print(dstf, "_$$$$_%s%zu:\n", fn, brcidx);
+            print(dstf, "_$$$$_");
+            for (size_t i = 0; fn[i]; ++i)
+            {
+                print(dstf, "%02X", fn[i]);
+            }
+            print(dstf, "%zu:\n", brcidx);
             ++brcidx;
             return code(tree->child[3], fn);
         }
@@ -214,7 +244,17 @@ static bool func(const TreeNode *const tree)
     {
         return false;
     }
-    print(dstf, ".type _%s, @function\n_%s:\n    pushq %%rbp\n    movq %%rsp, %%rbp\n    subq $%zu, %%rsp\n    movq $1, %%rdi\n", tree->child[0]->value, tree->child[0]->value, (stkalc(tree, tree->child[0]->value) + 23) & 0xFFFFFFF0);
+    print(dstf, ".type _");
+    for (size_t i = 0; tree->child[0]->value[i]; ++i)
+    {
+        print(dstf, "%02X", tree->child[0]->value[i]);
+    }
+    print(dstf, ", @function\n_");
+    for (size_t i = 0; tree->child[0]->value[i]; ++i)
+    {
+        print(dstf, "%02X", tree->child[0]->value[i]);
+    }
+    print(dstf, ":\n    pushq %%rbp\n    movq %%rsp, %%rbp\n    subq $%zu, %%rsp\n    movq $1, %%rdi\n", (stkalc(tree, tree->child[0]->value) + 23) & 0xFFFFFFF0);
     tagidx = 0;
     stksum = 8;
     brcidx = 0;
@@ -248,7 +288,7 @@ bool assemble(const TreeNode *const tree, FILE *const df, const char *const dn)
         hash_free(var);
         return true;
     }
-    print(dstf, ".globl main\nmain:\n    pushq %%rbp\n    movq %%rsp, %%rbp\n    call __\n    movl %%ebx, %%eax\n    popq %%rbp\n    ret\n.section .note.GNU-stack,\"\",@progbits\n");
+    print(dstf, ".globl main\nmain:\n    pushq %%rbp\n    movq %%rsp, %%rbp\n    call _5F\n    movl %%ebx, %%eax\n    popq %%rbp\n    ret\n.section .note.GNU-stack,\"\",@progbits\n");
     hash_free(var);
     return false;
 }
