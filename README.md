@@ -27,6 +27,9 @@
   * [4 Variables and Conditional Operations](#4-variables-and-conditional-operations)
     * [Code 4](#code-4)
     * [Output 4](#output-4)
+  * [5 And Gate by Currying](#5-and-gate-by-currying)
+    * [Code 5](#code-5)
+    * [Output 5](#output-5)
 
 ## Features
 
@@ -92,6 +95,12 @@ The definition of a function is the function name and the function block.
 
 It must be a block with a pair of parentheses around.
 
+A function **receives and only receives** 1 argument which is a value. The caller passes it by assigning `.!` to the argument.
+
+A function returns 1 value, which can be a value or a function address. Returning a function address is for implementing currying. A function returns a value by assigning to `.!` or returns a function address by assigning to `` .` ``.
+
+Every multiple arguments function must be converted into single argument functions by currying.
+
 > Calling recursively is allowed.
 >
 > Endless recursion can occur Segmentation Fault.
@@ -116,7 +125,7 @@ A block is several items in a pair of parentheses.
 
 An item can be:
 
-* An assignment, which is built with a `:`, a destination variable, and a value or a variable, assigns the destination variable to the value or variable.
+* An assignment, which is built with a `:`, a destination variable, and a value or a variable, assigns the destination variable to the value or variable. 2 special destination variables are available for assigning: `.!` and `` .` ``. `.!` is for arguments and return values and `` .` `` is for currying calling. More info in [Function](#function).
 * Another block with a pair of parentheses around.
 * A function call, which is built with a `!` and the function name.
 * A conditional operation, which is like `?:` operators in `C`, built with `?`, a value or a variable, and 2 block stands for then-block and else-block, and will choose the correct branch by the value at runtime.
@@ -130,6 +139,7 @@ An identity can be understood as a special string.
 It is a string that doesn't include:
 
 * `Whitespaces`, which means its `ASCII` code is not greater than `32`.
+* `Address`, which is `` ` ``.
 * `Assignment`, which is `:`.
 * `BlockLeft`, which is `(`.
 * `BlockRight`, which is `)`.
@@ -139,7 +149,7 @@ It is a string that doesn't include:
 * `Declaration`, which is `$`.
 * `Variable`, which is `.`.
 
-All identities **not** used as a variable name are printed in **pre-order** of the program AST separated with `\n`.
+All identities **not** used as a variable name or a function name are printed in **pre-order** of the program AST separated with `\n`.
 
 ## Examples
 
@@ -261,11 +271,59 @@ _
 )
 ```
 
-### Output 4
+#### Output 4
 
 ```txt
 originc-is
 super-good
 and
 popular
+```
+
+### 5 And Gate by Currying
+
+#### Code 5
+
+```og
+F
+(
+  : .! #F
+)
+
+f
+(
+)
+
+g
+(
+  ? .!
+  (
+    : .` `f
+  )
+  (
+    : .` `F
+  )
+)
+
+_
+(
+  : .! #F
+  ! g
+  : .! #T
+  ! .
+  ? .!
+  (
+    T
+  )
+  (
+    F
+  )
+  : .! #F
+)
+```
+
+#### Output 5
+
+```txt
+F
 ```

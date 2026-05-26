@@ -72,24 +72,50 @@ static bool code(const TreeNode *const tree, const char *const fn)
         case tnAssignment:
         {
             HashValueType v;
-            if (hash_query(var, tree->child[0]->value, &v))
+            if (tree->child[0]->value && *tree->child[0]->value && hash_query(var, tree->child[0]->value, &v))
             {
                 err(ERR_MSG_VAR, tree->child[0]->value);
                 return true;
             }
-            if (tree->child[1]->type == tnValue)
+            if (tree->child[1]->type == tnAddress)
             {
-                print(dstf, "    movb $%c, -%llu(%%rbp)\n", tree->child[1]->value ? '1' : '0', v);
+                print(dstf, "    movq $_%s, %%r12\n", tree->child[1]->value);
+            }
+            else if (tree->child[1]->type == tnValue)
+            {
+                if (tree->child[0]->value)
+                {
+                    print(dstf, "    movb $%c, -%llu(%%rbp)\n", '0' + (bool)(tree->child[1]->value), v);
+                }
+                else
+                {
+                    print(dstf, "    movq $%c, %%rbx\n", '0' + (bool)(tree->child[1]->value));
+                }
             }
             else if (tree->child[1]->type == tnVariable)
             {
-                HashValueType t;
-                if (hash_query(var, tree->child[1]->value, &t))
+                if (tree->child[1]->value)
                 {
-                    err(ERR_MSG_VAR, tree->child[1]->value);
-                    return true;
+                    HashValueType t;
+                    if (hash_query(var, tree->child[1]->value, &t))
+                    {
+                        err(ERR_MSG_VAR, tree->child[1]->value);
+                        return true;
+                    }
+                    print(dstf, "    movb -%llu(%%rbp), %%al\n", t);
                 }
-                print(dstf, "    movb -%llu(%%rbp), %%al\n    movb %%al, -%llu(%%rbp)\n", t, v);
+                else
+                {
+                    print(dstf, "    movb %%bl, %%al\n");
+                }
+                if (tree->child[0]->value)
+                {
+                    print(dstf, "    movb %%al, -%llu(%%rbp)\n", v);
+                }
+                else
+                {
+                    print(dstf, "    xor %%rbx, %%rbx\n    movb %%al, %%bl\n");
+                }
             }
             return code(tree->child[2], fn);
         }
@@ -101,7 +127,14 @@ static bool code(const TreeNode *const tree, const char *const fn)
         }
         case tnCall:
         {
-            print(dstf, "    call _%s\n", tree->child[0]->value);
+            if (tree->child[0]->value)
+            {
+                print(dstf, "    call _%s\n", tree->child[0]->value);
+            }
+            else
+            {
+                print(dstf, "    call *%%r12\n");
+            }
             return code(tree->child[1], fn);
         }
         case tnConditional:
@@ -112,24 +145,32 @@ static bool code(const TreeNode *const tree, const char *const fn)
             }
             else if (tree->child[0]->type == tnVariable)
             {
-                HashValueType v;
-                if (hash_query(var, tree->child[0]->value, &v))
+                if (tree->child[0]->value)
                 {
-                    err(ERR_MSG_VAR, tree->child[0]->value);
-                    return true;
+                    HashValueType v;
+                    if (hash_query(var, tree->child[0]->value, &v))
+                    {
+                        err(ERR_MSG_VAR, tree->child[0]->value);
+                        return true;
+                    }
+                    print(dstf, "    movb -%llu(%%rbp), %%al\n", v);
                 }
-                print(dstf, "    movb -%llu(%%rbp), %%al\n    test %%al, %%al\n    jz _$$$_%zu\n", v, brcidx);
+                else
+                {
+                    print(dstf, "    movb %%bl, %%al\n");
+                }
+                print(dstf, "    test %%al, %%al\n    jz _$$$_%s%zu\n", fn, brcidx);
             }
             if (code(tree->child[1], fn))
             {
                 return true;
             }
-            print(dstf, "    jmp _$$$$_%zu\n_$$$_%zu:\n", brcidx, brcidx);
+            print(dstf, "    jmp _$$$$_%s%zu\n_$$$_%s%zu:\n", fn, brcidx, fn, brcidx);
             if (code(tree->child[2], fn))
             {
                 return true;
             }
-            print(dstf, "_$$$$_%zu:\n", brcidx);
+            print(dstf, "_$$$$_%s%zu:\n", fn, brcidx);
             ++brcidx;
             return code(tree->child[3], fn);
         }
@@ -207,7 +248,7 @@ bool assemble(const TreeNode *const tree, FILE *const df, const char *const dn)
         hash_free(var);
         return true;
     }
-    print(dstf, ".globl main\nmain:\n    pushq %%rbp\n    movq %%rsp, %%rbp\n    call __\n    movl $0, %%eax\n    popq %%rbp\n    ret\n.section .note.GNU-stack,\"\",@progbits\n");
+    print(dstf, ".globl main\nmain:\n    pushq %%rbp\n    movq %%rsp, %%rbp\n    call __\n    movl %%ebx, %%eax\n    popq %%rbp\n    ret\n.section .note.GNU-stack,\"\",@progbits\n");
     hash_free(var);
     return false;
 }

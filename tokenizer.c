@@ -2,6 +2,7 @@
 
 typedef enum _TokenType
 {
+    tAddress,
     tAssignment,
     tBlockLeft,
     tBlockRight,
@@ -18,6 +19,10 @@ char *tokentype_to_str(const TokenType tt)
 {
     switch (tt)
     {
+        case tAddress:
+        {
+            return "Address";
+        }
         case tAssignment:
         {
             return "Assignment";
@@ -153,6 +158,7 @@ Token *tokenize(FILE *const srcf)
         }
         switch (c)
         {
+            case '`':
             case ':':
             case '(':
             case ')':
@@ -191,6 +197,11 @@ Token *tokenize(FILE *const srcf)
                 }
                 switch (c)
                 {
+                    case '`':
+                    {
+                        tkn[tsize].type = tAddress;
+                        break;
+                    }
                     case ':':
                     {
                         tkn[tsize].type = tAssignment;

@@ -7,7 +7,7 @@ all: ./dst
 	./ogc $< $@
 
 ./dst: ./dst.s
-	gcc $^ -o $@
+	gcc $^ -o $@ -no-pie
 
 clean:
 	rm ./ogc ./dst.s ./dst

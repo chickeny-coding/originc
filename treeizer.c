@@ -3,6 +3,7 @@
 
 typedef enum _TreeNodeType
 {
+    tnAddress,
     tnAssignment,
     tnBlock,
     tnCall,
@@ -20,6 +21,10 @@ static char *treenodetype_to_str(const TreeNodeType tt)
 {
     switch (tt)
     {
+        case tnAddress:
+        {
+            return "Address";
+        }
         case tnAssignment:
         {
             return "Assignment";
@@ -112,7 +117,7 @@ void print_tree(const TreeNode *const tree, const int depth)
 
 void free_tree(TreeNode *const tree)
 {
-    if (tree->value && tree->type != tnValue)
+    if (tree->value && tree->type != tnValue && *tree->value)
     {
         free(tree->value);
     }
@@ -131,7 +136,7 @@ TreeNode *eoc;
 static TreeNode *block(void)
 {
     /*
-        Block => : var #F/#T/.var Block | ( Block ) Block | ? #F/#T/.var ( Block ) ( Block ) Block | $ Identity Block | ! Identity Block | Identity Block | nul
+        Block => : .var/.! #F/#T/.var/.!/.`/`func Block | ( Block ) Block | ? #F/#T/.var/.! ( Block ) ( Block ) Block | $ Identity/. Block | ! Identity Block | Identity Block | nul
     */
     switch (token->type)
     {
@@ -144,22 +149,39 @@ static TreeNode *block(void)
                 return nullptr;
             }
             ++token;
-            if (token->type != tIdentity)
-            {
-                err(ERR_MSG_SYNTAX, "Identity", tokentype_to_str(token->type));
-                return nullptr;
-            }
             TreeNode *const t0 = (TreeNode *const)(alloc(1, sizeof(TreeNode), false));
             if (!t0)
             {
                 return nullptr;
             }
             t0->type = tnVariable;
-            t0->value = strdup(token->value);
-            if (!t0->value)
+            switch (token->type)
             {
-                free(t0);
-                return nullptr;
+                case tAddress:
+                {
+                    t0->value = "";
+                    break;
+                }
+                case tCall:
+                {
+                    t0->value = nullptr;
+                    break;
+                }
+                case tIdentity:
+                {
+                    t0->value = strdup(token->value);
+                    if (!t0->value)
+                    {
+                        free(t0);
+                        return nullptr;
+                    }
+                    break;
+                }
+                default:
+                {
+                    err(ERR_MSG_SYNTAX, "Call or Identity", tokentype_to_str(token->type));
+                    return nullptr;
+                }
             }
             TreeNode **const t1 = (TreeNode **const)(alloc(1, sizeof(TreeNode *), false));
             if (!t1)
@@ -181,6 +203,22 @@ static TreeNode *block(void)
             }
             switch (token->type)
             {
+                case tAddress:
+                {
+                    ++token;
+                    t2->type = tnAddress;
+                    t2->value = strdup(token->value);
+                    if (!t2->value)
+                    {
+                        err(ERR_MSG_STRDUP, token->value);
+                        free(t0->value);
+                        free(t0);
+                        free(t1);
+                        free(t2);
+                        return nullptr;
+                    }
+                    break;
+                }
                 case tConstant:
                 {
                     ++token;
@@ -200,24 +238,36 @@ static TreeNode *block(void)
                 case tVariable:
                 {
                     ++token;
-                    if (token->type != tIdentity)
-                    {
-                        err(ERR_MSG_SYNTAX, "Identity", tokentype_to_str(token->type));
-                        free(t0->value);
-                        free(t0);
-                        free(t1);
-                        free(t2);
-                        return nullptr;
-                    }
                     t2->type = tnVariable;
-                    t2->value = strdup(token->value);
-                    if (!t2->value)
+                    switch (token->type)
                     {
-                        free(t0->value);
-                        free(t0);
-                        free(t1);
-                        free(t2);
-                        return nullptr;
+                        case tCall:
+                        {
+                            t2->value = nullptr;
+                            break;
+                        }
+                        case tIdentity:
+                        {
+                            t2->value = strdup(token->value);
+                            if (!t2->value)
+                            {
+                                free(t0->value);
+                                free(t0);
+                                free(t1);
+                                free(t2);
+                                return nullptr;
+                            }
+                            break;
+                        }
+                        default:
+                        {
+                            err(ERR_MSG_SYNTAX, "Call or Identity", tokentype_to_str(token->type));
+                            free(t0->value);
+                            free(t0);
+                            free(t1);
+                            free(t2);
+                            return nullptr;
+                        }
                     }
                     break;
                 }
@@ -355,23 +405,35 @@ static TreeNode *block(void)
         case tCall:
         {
             ++token;
-            if (token->type != tIdentity)
-            {
-                err(ERR_MSG_SYNTAX, "Identity", tokentype_to_str(token->type));
-                return nullptr;
-            }
             TreeNode *const t0 = (TreeNode *const)(alloc(1, sizeof(TreeNode), false));
             if (!t0)
             {
                 return nullptr;
             }
             t0->type = tnIdentity;
-            t0->value = strdup(token->value);
-            if (!t0->value)
+            switch (token->type)
             {
-                free(t0);
-                err(ERR_MSG_STRDUP, token->value);
-                return nullptr;
+                case tIdentity:
+                {
+                    t0->value = strdup(token->value);
+                    if (!t0->value)
+                    {
+                        free(t0);
+                        err(ERR_MSG_STRDUP, token->value);
+                        return nullptr;
+                    }
+                    break;
+                }
+                case tVariable:
+                {
+                    t0->value = nullptr;
+                    break;
+                }
+                default:
+                {
+                    err(ERR_MSG_SYNTAX, "Identity", tokentype_to_str(token->type));
+                    return nullptr;
+                }
             }
             TreeNode **const t1 = (TreeNode **const)(alloc(1, sizeof(TreeNode *), false));
             if (!t1)
@@ -444,18 +506,30 @@ static TreeNode *block(void)
                 case tVariable:
                 {
                     ++token;
-                    if (token->type != tIdentity)
-                    {
-                        err(ERR_MSG_SYNTAX, "Identity", tokentype_to_str(token->type));
-                        free(t0);
-                        return nullptr;
-                    }
                     t0->type = tnVariable;
-                    t0->value = strdup(token->value);
-                    if (!t0->value)
+                    switch (token->type)
                     {
-                        free(t0);
-                        return nullptr;
+                        case tCall:
+                        {
+                            t0->value = nullptr;
+                            break;
+                        }
+                        case tIdentity:
+                        {
+                            t0->value = strdup(token->value);
+                            if (!t0->value)
+                            {
+                                free(t0);
+                                return nullptr;
+                            }
+                            break;
+                        }
+                        default:
+                        {
+                            err(ERR_MSG_SYNTAX, "Call or Identity", tokentype_to_str(token->type));
+                            free(t0);
+                            return nullptr;
+                        }
                     }
                     break;
                 }
